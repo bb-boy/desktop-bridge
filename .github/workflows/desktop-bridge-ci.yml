@@ -52,6 +52,14 @@ jobs:
       - name: Install locked server dependencies
         run: npm ci --prefix bridge --prefer-offline --no-audit --no-fund
 
+      - name: Install locked client dependencies for image encoding
+        run: npm ci --prefix bridge/client --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Verify native screenshot encoder and preview protocol
+        run: |
+          node -e "require('./bridge/client/node_modules/sharp')"
+          node --test bridge/test/screenshot-preview.test.mjs bridge/test/screenshot-mcp.test.mjs bridge/test/send-json.test.mjs bridge/test/call-results.test.mjs
+
       # Keep serial execution while isolating reliability fixtures from client bootstrap tests.
       - name: JavaScript core tests (serial, includes real installer download)
         working-directory: bridge
@@ -145,6 +153,14 @@ jobs:
 
       - name: Install locked server dependencies
         run: npm ci --prefix bridge
+
+      - name: Install locked client dependencies for image encoding
+        run: npm ci --prefix bridge/client --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Verify native screenshot encoder and preview protocol
+        run: |
+          node -e "require('./bridge/client/node_modules/sharp')"
+          node --test bridge/test/screenshot-preview.test.mjs bridge/test/screenshot-mcp.test.mjs bridge/test/send-json.test.mjs bridge/test/call-results.test.mjs
 
       - name: JavaScript tests (serial to avoid process interference)
         run: npm test --prefix bridge

@@ -2,6 +2,8 @@
 
 Independent npm distribution for the Desktop Bridge **local device client**. It does not publish the upstream Desktop Commander package or cloud relay.
 
+Version 0.2.11 compresses display-only desktop screenshots locally using WebP quality 85 and a default 1920-pixel long edge, preserving original PNG on explicit request. See the repository screenshot preview documentation.
+
 Version 0.2.10 recovers from an unreadable task journal, isolates Cua Driver startup failures from file and terminal tools, and records rejected WebSocket upgrade status codes. The npm installer includes the Windows terminal encoding fix.
 
 The CLI supports opt-in, checksum-pinned Cua Driver 0.38.0 installation and validation on Windows, macOS and Linux. The driver is not silently installed by regular setup or update.

@@ -32,8 +32,8 @@ test('MCP distinguishes inline screenshot results from file-only results and ser
  const id='11111111-1111-4111-8111-111111111111';
  server.store.beginCall(id,'p111','cua_get_desktop_state','owner');
  server.store.finishCall(id,'completed',{content:[{type:'image',mimeType:'image/png',data:'AAAA'}]});
- let dispatchedArgs;
- server.broker.call=async(name,args)=>{dispatchedArgs=args;return {content:[{type:'image',mimeType:'image/png',data:'AAAA'}],_meta:{desktopBridge:{callId:id}},structuredContent:{screenshot_width:1600,screenshot_height:900}};};
+ let dispatchedArgs,dispatchedOptions;
+ server.broker.call=async(name,args,owner,options)=>{dispatchedArgs=args;dispatchedOptions=options;return {content:[{type:'image',mimeType:'image/png',data:'AAAA'}],_meta:{desktopBridge:{callId:id}},structuredContent:{screenshot_width:1600,screenshot_height:900}};};
  const picture=await client.callTool({name:'cua_get_desktop_state',arguments:{}});
  assert.equal(picture.structuredContent.desktopBridgeScreenshotAvailable,true);
  assert.equal(picture.structuredContent.desktopBridgeCallId,id);
@@ -41,9 +41,13 @@ test('MCP distinguishes inline screenshot results from file-only results and ser
  assert.equal(picture.content.some(c=>c.type==='image'),false);
  assert.equal(typeof picture._meta.desktopBridge.screenshot.token,'string');
  assert.ok(JSON.stringify(picture).length<2000);
+ assert.equal(dispatchedOptions.screenshotPreview,true);
+ await client.callTool({name:'cua_get_desktop_state',arguments:{max_image_dimension:0}});
+ assert.equal(dispatchedOptions.screenshotPreview,false);
  const vision=await client.callTool({name:'cua_get_desktop_state',arguments:{image_delivery:'model'}});
  assert.equal(vision.content[0].data,'AAAA');
  assert.equal(vision.structuredContent.desktopBridgeImageDelivery,'model');
+ assert.equal(dispatchedOptions.screenshotPreview,false);
  assert.equal(dispatchedArgs.image_delivery,undefined,'relay delivery option must not reach the Windows driver');
  server.broker.call=async()=>({content:[{type:'text',text:'Screenshot saved'}],_meta:{desktopBridge:{callId:id}},structuredContent:{screenshot_file_path:'C:\\Temp\\screen.png'}});
  const file=await client.callTool({name:'cua_get_desktop_state',arguments:{}});
