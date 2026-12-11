@@ -378,3 +378,42 @@ test('an agent refuses shutdown while an earlier call has an uncertain in-flight
  await until(()=>f.server.store.call(timed._meta.desktopBridge.callId,'owner').status==='completed');
  assert.equal(f.server.broker.devices()[0].networkConnected,true);
 });
+
+
+test('UI screenshot preview flag is routed out-of-band, without changing other tool arguments',async t=>{
+  const f=await fixture(t),sent=[];
+  const ws=await device(f,{tools:[
+    {name:'cua_get_desktop_state',inputSchema:{type:'object',properties:{max_image_dimension:{type:'integer'},screenshot_out_file:{type:'string'}}}},
+    {name:'test_tool',inputSchema:{type:'object',properties:{}}}
+  ],message:(m,socket)=>{
+    if(m.type!=='call')return;
+    sent.push(m);
+    const picture={type:'image',mimeType:m.screenshotPreview?'image/webp':'image/png',data:'AAAA'};
+    socket.send(JSON.stringify({type:'result',id:m.id,result:{content:m.name==='cua_get_desktop_state'?[picture]:[{type:'text',text:'ok'}]}}));
+  }});
+  t.after(()=>ws.terminate());
+  const client=await mcp(t,f,'owner');
+  const ui=await client.callTool({name:'cua_get_desktop_state',arguments:{}});
+  assert.equal(ui.isError,undefined);
+  assert.equal(sent.at(-1).screenshotPreview,true);
+  assert.deepEqual(sent.at(-1).arguments,{});
+  assert.equal(ui.content.some(c=>c.type==='image'),false);
+  const d=ui._meta.desktopBridge.screenshot;
+  const response=await fetch(d.url.replace('http://127.0.0.1:9876',f.origin),{headers:{authorization:'Bearer '+d.token}});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from('AAAA','base64'));
+  const model=await client.callTool({name:'cua_get_desktop_state',arguments:{image_delivery:'model'}});
+  assert.equal(sent.at(-1).screenshotPreview,undefined);
+  assert.deepEqual(sent.at(-1).arguments,{});
+  assert.equal(model.content[0].mimeType,'image/png');
+  await client.callTool({name:'cua_get_desktop_state',arguments:{max_image_dimension:0}});
+  assert.equal(sent.at(-1).screenshotPreview,undefined);
+  assert.deepEqual(sent.at(-1).arguments,{max_image_dimension:0});
+  await client.callTool({name:'cua_get_desktop_state',arguments:{screenshot_out_file:'screen.png'}});
+  assert.equal(sent.at(-1).screenshotPreview,undefined);
+  assert.deepEqual(sent.at(-1).arguments,{screenshot_out_file:'screen.png'});
+  await client.callTool({name:'test_tool',arguments:{}});
+  assert.equal(sent.at(-1).screenshotPreview,undefined);
+  assert.deepEqual(sent.at(-1).arguments,{});
+});

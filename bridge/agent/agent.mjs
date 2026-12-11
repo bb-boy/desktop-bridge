@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { pairDevice,saveConfig } from './pair.mjs';
 import { McpToolManager } from './mcp-manager.mjs';
 import { sendJson } from './send-json.mjs';
+import {prepareScreenshotPreview,compressScreenshotPreview} from './screenshot-preview.mjs';
 
 const configPath=process.env.BRIDGE_AGENT_CONFIG??process.argv[2];
 if(!configPath) throw new Error('Usage: node agent.mjs path/to/agent-config.json');
@@ -189,6 +190,7 @@ async function execute(message,socket) {
       await shutdown();return;
     }
     const args={...message.arguments};
+    const screenshotPreview=prepareScreenshotPreview(message,args);
     if(process.platform==='win32' && message.name==='start_process') {
       args.shell??=config.defaultShell;
       if(typeof args.command==='string' && /(?:^|[\\/])(powershell|pwsh)(?:\.exe)?$/i.test(args.shell??'')) {
@@ -196,6 +198,7 @@ async function execute(message,socket) {
       }
     }
     let result=await client.callTool({name:message.name,arguments:args},undefined,{timeout:110000,maxTotalTimeout:110000});
+    if(screenshotPreview)result=await compressScreenshotPreview(result,()=>requireRuntime('sharp'),log);
     if(process.platform==='win32'&&message.name==='cua_health_report')normalizeCuaWindowsVersion(result);
     if(Buffer.byteLength(JSON.stringify(result))>8*1024*1024) result={isError:true,content:[{type:'text',text:'Tool ran, but its result exceeded the transfer limit. Use smaller pages or save output to a file.'}]};
     journal[message.id]={status:'completed',time:Date.now(),result};persist();

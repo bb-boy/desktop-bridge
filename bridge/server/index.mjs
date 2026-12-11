@@ -85,7 +85,7 @@ export async function startServer(config,dependencies={}) {
     server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:[{
       name:'list_devices',description:'List your configured computers and their current connection status. Use before operating on a computer.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:riskForTool('list_devices')
     },{name:'list_calls',description:'List your last 100 task IDs and states. Use after a timeout or disconnect.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:riskForTool('list_calls')},{name:'get_call_result',description:'Retrieve a task status and saved result by call_id. Never repeats the operation. Set image_delivery="ui" when only restoring the screenshot viewer; model returns native images for visual inspection.',inputSchema:{type:'object',properties:{call_id:{type:'string'},image_delivery:{type:'string',enum:['ui','model'],default:'model'}},required:['call_id'],additionalProperties:false},annotations:riskForTool('get_call_result')},...remoteTools.map(annotateTool),permissionsTool,setPermissionsTool,...broker.tools(owner).map(tool=>tool.name==='cua_get_desktop_state'?{
-      ...tool,description:tool.description+'\nBy default the screenshot is displayed privately in the viewer; the model receives dimensions and a task ID. Set image_delivery="model" if you must visually inspect the screen or choose desktop action coordinates. Do not describe unseen screen contents in ui mode.',
+      ...tool,description:tool.description+'\nBy default the screenshot is displayed privately in the viewer; the model receives dimensions and a task ID. Set image_delivery="model" if you must visually inspect the screen or choose desktop action coordinates. UI screenshots on updated clients default to a 1920-pixel long-edge cap and WebP when smaller; set max_image_dimension=0 for original PNG. Do not describe unseen screen contents in ui mode.',
       inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,image_delivery:{type:'string',enum:['ui','model'],default:'ui',description:'ui displays the screenshot to the user without including image data in model tool output; model returns a native image for visual analysis and coordinate selection.'}}},
       _meta:{...(tool._meta??{}),ui:{...(tool._meta?.ui??{}),resourceUri:SCREENSHOT_UI_URI}}
     }:tool)]}));
@@ -145,7 +145,8 @@ export async function startServer(config,dependencies={}) {
           if(!['ui','model'].includes(delivery))throw new Error('image_delivery must be ui or model');
           delete args.image_delivery;
         }
-        const result=await broker.call(request.params.name,args,owner);
+        const screenshotPreview=request.params.name==='cua_get_desktop_state'&&delivery==='ui'&&args.max_image_dimension!==0&&args.screenshot_out_file===undefined;
+        const result=await broker.call(request.params.name,args,owner,{screenshotPreview});
         // The host may omit image content when restoring a widget. Expose only the
         // owner-scoped task ID so the UI can recover the saved result without recapturing.
         if(request.params.name==='cua_get_desktop_state'&&!result.isError){

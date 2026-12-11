@@ -197,7 +197,7 @@ export class Broker {
       try{conn.ws.ping(nonce,error=>{if(error)finish(error);});}catch(error){finish(error);}
     });
   }
-  async call(name,args={},owner='owner') {
+  async call(name,args={},owner='owner',{screenshotPreview=false}={}) {
     if(this.closing)throw new Error('Relay is stopping; no command was sent.');
     if(!args||typeof args!=='object'||Array.isArray(args))throw new Error('Tool arguments must be an object');
     const {device,conn}=this.connection(args,owner),deviceId=device.id;
@@ -216,7 +216,7 @@ export class Broker {
     return new Promise(resolve=>{
       const timer=setTimeout(()=>this.uncertain(id,'等待已结束，任务可能仍在执行。请用 get_call_result 查询，勿重复执行。'),this.config.callTimeoutMs??25000);
       this.pending.set(id,{deviceId,connection:conn,resolve,timer});
-      this.send(conn,{type:'call',id,name,arguments:toolArgs},()=>this.uncertain(id,'发送时设备连接中断，任务结果未知。请用 get_call_result 查询，勿重复执行。'));
+      this.send(conn,{type:'call',id,name,arguments:toolArgs,...(name==='cua_get_desktop_state'&&screenshotPreview===true?{screenshotPreview:true}:{})},()=>this.uncertain(id,'发送时设备连接中断，任务结果未知。请用 get_call_result 查询，勿重复执行。'));
     });
   }
   async close() {
