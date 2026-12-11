@@ -23,9 +23,14 @@ export async function compressScreenshotPreview(result,loadSharp,log=()=>{}) {
       log('screenshot_preview_compressed',{originalBytes:source.length,bytes:encoded.length});
       return {...item,mimeType:'image/webp',data:encoded.toString('base64')};
     }));
-    return {...result,content};
+    const changed=content.some((item,index)=>item!==result.content[index]);
+    if(!changed)return result;
+    const structured=result.structuredContent;
+    const image=content.find(item=>item.type==='image');
+    return {...result,content,...(structured?.screenshot_mime_type&&image
+      ?{structuredContent:{...structured,screenshot_mime_type:image.mimeType}}:{})};
   } catch(error) {
-    // Optional native encoder must never break screenshots or other tools.
+    // Native encoder must never break screenshots or other tools.
     log('screenshot_preview_fallback',{type:error?.name});
     return result;
   }

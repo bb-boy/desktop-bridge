@@ -6,7 +6,7 @@ the CUA driver's own scaling and coordinate mapping, then encode the returned
 PNG as WebP (quality 85, effort 3) on the computer, before journal persistence
 and WebSocket transport. The relay and viewer already support WebP.
 
-- Set `max_image_dimension: 0` for the original native-resolution PNG.
+- Set `max_image_dimension: 0` for the original native-resolution PNG. Large native PNGs can exceed the existing 8 MiB result cap; save them with `screenshot_out_file` instead.
 - Direct `image_delivery: "model"` calls, window captures and
   `screenshot_out_file` calls keep their previous behavior.
 - If Sharp is unavailable, fails, or produces a larger image, keep the

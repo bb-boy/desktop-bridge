@@ -32,6 +32,10 @@ test('compresses PNG only, preserves metadata and does not mutate input',async()
   assert.equal(Buffer.from(compressed.content[1].data,'base64').length,20);
   assert.equal(compressed.content[0],result.content[0]);
   assert.equal(compressed.structuredContent,result.structuredContent);
+  const metadata={...result,structuredContent:{...result.structuredContent,screenshot_mime_type:'image/png'}};
+  const updated=await compressScreenshotPreview(metadata,encoder(20));
+  assert.deepEqual(updated.structuredContent,{...metadata.structuredContent,screenshot_mime_type:'image/webp'});
+  assert.equal(metadata.structuredContent.screenshot_mime_type,'image/png');
   assert.equal(result.content[1].mimeType,'image/png');
 });
 test('preserves original on missing encoder, encoder failure or no savings',async()=>{
@@ -46,7 +50,7 @@ test('preserves original on missing encoder, encoder failure or no savings',asyn
 test('real Sharp WebP encoder preserves pixel dimensions',async t=>{
   const require=createRequire(new URL('../client/package.json',import.meta.url));
   let sharp;
-  try{sharp=require('sharp');}catch{t.skip('optional runtime encoder not installed');return;}
+  try{sharp=require('sharp');}catch{t.skip('runtime encoder not installed');return;}
   const width=1920,height=1080;
   const raw=Buffer.alloc(width*height*3);
   for(let i=0;i<raw.length;i+=3){const x=(i/3)%width,y=Math.floor(i/3/width);raw[i]=x%256;raw[i+1]=y%256;raw[i+2]=(x^y)%256;}
