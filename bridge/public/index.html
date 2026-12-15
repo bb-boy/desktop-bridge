@@ -125,7 +125,7 @@
         <button class="nes-btn is-primary" type="submit">保存登录名和密码</button>
       </form>
     </section>
-    <section class="account-settings nes-container" id="password-change-panel" hidden><h3>修改账号密码</h3><p class="muted" id="password-username"></p><form id="password-form"><label>当前密码<input class="nes-input" name="currentPassword" type="password" required autocomplete="current-password"></label><label>新密码<input class="nes-input" name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button class="nes-btn is-primary" type="submit">修改密码</button></form></section>
+    <section class="account-settings nes-container" id="password-change-panel" hidden><h3>修改账号密码</h3><p class="muted" id="password-username"></p><p class="muted">登录后 15 分钟内可直接设置新密码，无需再次输入旧密码。超过时限请重新登录；已绑定 Google 的账号可使用 Google 登录。</p><form id="password-form"><label>新密码<input class="nes-input" name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button class="nes-btn is-primary" type="submit">修改密码</button></form></section>
   </dialog>
   <dialog class="nes-dialog admin-dialog" id="admin-dialog" aria-labelledby="admin-heading">
     <div class="section-title"><h2 id="admin-heading">后台管理</h2><button id="close-admin-dialog" class="secondary nes-btn" type="button">关闭</button></div>
