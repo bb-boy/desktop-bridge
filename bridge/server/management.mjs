@@ -56,7 +56,7 @@ export function installManagement(app,config,store,broker,loginLimiter,sessions=
   app.post('/api/signup',loginLimiter,loginCsrf,async(req,res)=>{
     if(!store.registrationEnabled())return json(res,403,'注册已关闭');
     const {username,password,invitation}=req.body;
-    if(!validUsername(username)||!validPassword(password))return json(res,400,'账号需为 3–48 位；密码至少 12 位');
+    if(!validUsername(username)||!validPassword(password))return json(res,400,'账号需为 3–48 位；密码至少 8 位');
     const passwordEncoded=await passwordHash(password);
     try {
       const id=store.transaction(()=>{
@@ -83,7 +83,7 @@ export function installManagement(app,config,store,broker,loginLimiter,sessions=
     const a=store.db.prepare('SELECT * FROM accounts WHERE id=?').get(req.session.owner);
     if(!a||!recentlyAuthenticated(req.session))return json(res,403,'请重新登录后在 15 分钟内修改密码（已绑定 Google 的账号可使用 Google 登录）');
     if(!/^[A-Za-z0-9_-]+:[0-9a-f]{128}$/.test(a.password??''))return json(res,403,'请先通过 Google 验证设置登录密码');
-    if(!validPassword(req.body?.password))return json(res,400,'新密码长度须为 12–256 位');
+    if(!validPassword(req.body?.password))return json(res,400,'新密码长度须为 8–256 位');
     const encoded=await passwordHash(req.body.password);
     const changed=store.transaction(()=>{
       const current=store.account(a.username);
