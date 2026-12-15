@@ -3,6 +3,9 @@ import { rateLimit } from 'express-rate-limit';
 import { opaque,hash,passwordHash,checkPassword,cookieValue,validUsername,validPassword } from './security.mjs';
 import { bridgeToolNames } from './broker.mjs';
 
+const SESSION_TTL=7*86400000;
+const PASSWORD_CHANGE_MAX_AGE=15*60000;
+const recentlyAuthenticated=s=>!!s&&s.expires> Date.now()+SESSION_TTL-PASSWORD_CHANGE_MAX_AGE;
 const codeHash=value=>hash(String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,''));
 export function createSessions(config,store) {
   const cookieOptions={httpOnly:true,secure:new URL(config.baseUrl).protocol==='https:',sameSite:'strict',path:'/'};
@@ -21,8 +24,8 @@ export function createSessions(config,store) {
   }
   function newSession(res,owner) {
     const token=opaque(),csrf=opaque();
-    store.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token),owner,csrf,Date.now()+7*86400000);
-    res.cookie('bridge_session',token,{...cookieOptions,sameSite:'lax',maxAge:7*86400000});
+    store.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token),owner,csrf,Date.now()+SESSION_TTL);
+    res.cookie('bridge_session',token,{...cookieOptions,sameSite:'lax',maxAge:SESSION_TTL});
     return {account:store.accountById(owner),csrf};
   }
   function loginCsrf(req,res,next) {
@@ -53,7 +56,7 @@ export function installManagement(app,config,store,broker,loginLimiter,sessions=
   app.post('/api/signup',loginLimiter,loginCsrf,async(req,res)=>{
     if(!store.registrationEnabled())return json(res,403,'注册已关闭');
     const {username,password,invitation}=req.body;
-    if(!validUsername(username)||!validPassword(password))return json(res,400,'账号需为 3–48 位；密码至少 12 位');
+    if(!validUsername(username)||!validPassword(password))return json(res,400,'账号需为 3–48 位；密码至少 8 位');
     const passwordEncoded=await passwordHash(password);
     try {
       const id=store.transaction(()=>{
@@ -78,12 +81,13 @@ export function installManagement(app,config,store,broker,loginLimiter,sessions=
   });
   app.post('/api/password',requireSession,loginLimiter,async(req,res)=>{
     const a=store.db.prepare('SELECT * FROM accounts WHERE id=?').get(req.session.owner);
-    if(!await checkPassword(req.body.currentPassword,a.password))return json(res,403,'当前密码错误');
-    if(!validPassword(req.body.password))return json(res,400,'新密码至少 12 位');
+    if(!a||!recentlyAuthenticated(req.session))return json(res,403,'请重新登录后在 15 分钟内修改密码（已绑定 Google 的账号可使用 Google 登录）');
+    if(!/^[A-Za-z0-9_-]+:[0-9a-f]{128}$/.test(a.password??''))return json(res,403,'请先通过 Google 验证设置登录密码');
+    if(!validPassword(req.body?.password))return json(res,400,'新密码长度须为 8–256 位');
     const encoded=await passwordHash(req.body.password);
     const changed=store.transaction(()=>{
       const current=store.account(a.username);
-      if(current?.id!==a.id || current.password!==a.password || !session(req))return false;
+      if(current?.id!==a.id || current.password!==a.password || !recentlyAuthenticated(session(req)))return false;
       store.db.prepare('UPDATE accounts SET password=? WHERE id=?').run(encoded,a.id);
       store.db.prepare('DELETE FROM sessions WHERE owner=? AND hash<>?').run(a.id,req.session.hash);
       store.db.prepare("DELETE FROM grants WHERE json_extract(value,'$.ownerId')=? AND kind IN ('access','refresh','code')").run(a.id);

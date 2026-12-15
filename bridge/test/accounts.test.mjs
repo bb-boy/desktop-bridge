@@ -50,7 +50,7 @@ test('accounts: password changes invalidate existing sessions and every OAuth cr
   const tokens=await f.server.provider.exchangeAuthorizationCode(client,code,null,'https://example.com/callback');
   const pending=await f.consent();
   const approvedPending=await pending.approve(),pendingCode=new URL(approvedPending.headers.get('location')).searchParams.get('code');
-  const result=await first.post('/api/password',{currentPassword:f.password,password:'A changed sufficiently long password'});
+  const result=await first.post('/api/password',{password:'abcdefgh'});
   assert.equal(result.status,200);
   assert.equal((await second.get('/api/manage/devices')).status,401);
   assert.equal((await first.get('/api/manage/devices')).status,200);
@@ -58,6 +58,21 @@ test('accounts: password changes invalidate existing sessions and every OAuth cr
   await assert.rejects(f.server.provider.exchangeRefreshToken(client,tokens.refresh_token));
   await assert.rejects(f.server.provider.exchangeAuthorizationCode(client,pendingCode,null,'https://example.com/callback'));
   assert.equal(await checkPassword(f.password,f.server.store.account('owner').password),false);
+  assert.equal(await checkPassword('abcdefgh',f.server.store.account('owner').password),true);
+});
+
+test('accounts: password changes require a recent authenticated session, CSRF and an existing local password',async t=>{
+  const f=await fixture(t),owner=await f.login(),body={password:'A replacement sufficiently long password'};
+  assert.equal((await f.post('/api/password',body)).status,401);
+  assert.equal((await f.post('/api/password',body,{...owner.headers,'x-csrf-token':'invalid'})).status,403);
+  assert.equal((await owner.post('/api/password',{password:'1234567'})).status,400);
+  f.server.store.db.prepare('UPDATE sessions SET expires=? WHERE owner=?').run(Date.now()+7*86400000-16*60000,'owner');
+  assert.equal((await owner.post('/api/password',body)).status,403);
+  assert.equal(await checkPassword(f.password,f.server.store.account('owner').password),true);
+  const fresh=await f.login();
+  f.server.store.db.prepare('UPDATE accounts SET password=? WHERE id=?').run('','owner');
+  assert.equal((await fresh.post('/api/password',body)).status,403);
+  assert.equal(f.server.store.account('owner').password,'');
 });
 
 test('accounts: pairing denial, expiration, owner isolation and unlink-before-claim are enforced',async t=>{

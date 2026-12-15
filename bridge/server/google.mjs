@@ -91,7 +91,7 @@ export function installGoogle(app,config,store,sessions,loginLimiter,dependencie
     if(!verifiedPasswordSetup(req.session))return json(res,403,'请先使用已绑定的 Google 账号验证');
     const {username,password}=req.body??{};
     if(!validUsername(username))return json(res,400,'登录名须以字母开头，包含 3–48 个字母、数字、点、下划线或连字符');
-    if(!validPassword(password))return json(res,400,'密码长度须为 12–256 位');
+    if(!validPassword(password))return json(res,400,'密码长度须为 8–256 位');
     const encoded=await passwordHash(password);
     const result=store.transaction(()=>{
       if(!canSetPassword(owner))return {status:409,error:'当前账号无法首次设置登录密码'};

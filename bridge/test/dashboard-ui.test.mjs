@@ -64,6 +64,9 @@ test('Dashboard: Google account settings opens from the avatar menu, not a top-l
   assert.match(accountDialog,/id="google-unlink"[^>]*>解除 Google 绑定<\/button>/);
   assert.match(accountDialog,/id="google-unlink-hint"/);
   assert.match(accountDialog,/id="password-form"/);
+  assert.doesNotMatch(accountDialog,/name="currentPassword"/);
+  assert.doesNotMatch(html,/minlength="12"/);
+  assert.match(accountDialog,/name="password"[^>]*minlength="8"/);
   assert.match(accountDialog,/id="password-setup-form" hidden/);
   assert.match(accountDialog,/id="verify-password-setup"/);
   assert.match(accountDialog,/id="close-account-dialog"/);
